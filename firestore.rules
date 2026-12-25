@@ -1,0 +1,654 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Primitive Helpers ──────────────────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDate(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthKey(m) {
+      return m is string && m.size() == 7 && m.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function authEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerAccount() {
+      return isVerified() && (
+        authEmail() == 'palodemraya@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function branchDoc(branchId) {
+      return get(/databases/$(database)/documents/branches/$(branchId)).data;
+    }
+
+    function isBranchOwner(branchId) {
+      return isOwnerAccount() && branchDoc(branchId).ownerId == request.auth.uid;
+    }
+
+    function isBranchKeeper(branchId) {
+      return isVerified() && branchDoc(branchId).keeperEmail == authEmail();
+    }
+
+    function isBranchMember(branchId) {
+      return isBranchOwner(branchId) || isBranchKeeper(branchId);
+    }
+
+    function isBranchOpen(branchId) {
+      return branchDoc(branchId).periodLocked == false;
+    }
+
+    // ─── Validation Blueprints ──────────────────────────────────────────
+    function isValidBranch(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerEmail', 'name', 'location', 'keeperName', 'keeperEmail',
+          'dailySisihTargetPct', 'opnamePeriodMonths', 'activePeriodId',
+          'initialDrawerCash', 'initialPpobBalance', 'periodLocked',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerEmail', 'name', 'location', 'keeperName', 'keeperEmail',
+          'dailySisihTargetPct', 'opnamePeriodMonths', 'activePeriodId',
+          'initialDrawerCash', 'initialPpobBalance', 'periodLocked',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 160
+        && data.keeperName is string && data.keeperName.size() >= 2 && data.keeperName.size() <= 100
+        && data.keeperEmail is string && data.keeperEmail.size() >= 3 && data.keeperEmail.size() <= 160
+        && data.dailySisihTargetPct is number && data.dailySisihTargetPct >= 0 && data.dailySisihTargetPct <= 100
+        && data.opnamePeriodMonths in [3, 6, 12]
+        && isValidId(data.activePeriodId)
+        && data.initialDrawerCash is number && data.initialDrawerCash >= 0
+        && data.initialPpobBalance is number && data.initialPpobBalance >= 0
+        && data.periodLocked is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOwnerSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'profitShareOwnerPct', 'profitShareKeeperPct',
+          'monthlyRent', 'rentDueDay', 'sisihAccountName',
+          'sisihInitialBalance', 'openingInventoryTotal', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'profitShareOwnerPct', 'profitShareKeeperPct',
+          'monthlyRent', 'rentDueDay', 'sisihAccountName',
+          'sisihInitialBalance', 'openingInventoryTotal', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.profitShareOwnerPct is number && data.profitShareOwnerPct >= 0 && data.profitShareOwnerPct <= 100
+        && data.profitShareKeeperPct is number && data.profitShareKeeperPct >= 0 && data.profitShareKeeperPct <= 100
+        && (data.profitShareOwnerPct + data.profitShareKeeperPct) == 100
+        && data.monthlyRent is number && data.monthlyRent >= 0
+        && data.rentDueDay is number && data.rentDueDay >= 1 && data.rentDueDay <= 28
+        && data.sisihAccountName is string && data.sisihAccountName.size() >= 1 && data.sisihAccountName.size() <= 120
+        && data.sisihInitialBalance is number && data.sisihInitialBalance >= 0
+        && data.openingInventoryTotal is number && data.openingInventoryTotal >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaff(data) {
+      return data.keys().hasAll(['branchId', 'ownerId', 'name', 'position', 'active', 'createdAt'])
+        && data.keys().hasOnly(['branchId', 'ownerId', 'name', 'position', 'active', 'createdAt'])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.position is string && data.position.size() <= 80
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffSalary(data) {
+      return data.keys().hasAll(['branchId', 'ownerId', 'staffId', 'staffName', 'monthlySalary', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'ownerId', 'staffId', 'staffName', 'monthlySalary', 'updatedAt'])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && isValidId(data.staffId)
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 100
+        && data.monthlySalary is number && data.monthlySalary >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPeriod(data) {
+      return data.keys().hasAll([
+          'branchId', 'ownerId', 'label', 'startDate', 'endDate',
+          'durationMonths', 'status', 'openingInventoryValue',
+          'openingDrawerCash', 'openingPpobBalance', 'openingTotalAsset',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'branchId', 'ownerId', 'label', 'startDate', 'endDate',
+          'durationMonths', 'status', 'openingInventoryValue',
+          'openingDrawerCash', 'openingPpobBalance', 'openingTotalAsset',
+          'closingInventoryValue', 'closingDrawerCash', 'closingPpobBalance', 'closingTotalAsset',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
+        && isValidDate(data.startDate)
+        && isValidDate(data.endDate)
+        && data.durationMonths in [3, 6, 12]
+        && data.status in ['open', 'locked']
+        && data.openingInventoryValue is number && data.openingInventoryValue >= 0
+        && data.openingDrawerCash is number && data.openingDrawerCash >= 0
+        && data.openingPpobBalance is number && data.openingPpobBalance >= 0
+        && data.openingTotalAsset is number && data.openingTotalAsset >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventory(data) {
+      return data.keys().hasAll([
+          'branchId', 'ownerId', 'name', 'qty', 'unit',
+          'purchasePrice', 'isOpeningStock', 'updatedByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'branchId', 'ownerId', 'name', 'qty', 'unit',
+          'purchasePrice', 'isOpeningStock', 'updatedByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.qty is number && data.qty >= 0
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.purchasePrice is number && data.purchasePrice >= 0
+        && data.isOpeningStock is bool
+        && data.updatedByEmail is string && data.updatedByEmail.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'branchId', 'ownerId', 'periodId', 'type', 'date', 'amount',
+          'note', 'isReimburseTalangan', 'paymentSource', 'verifiedByOwner',
+          'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'branchId', 'ownerId', 'periodId', 'type', 'date', 'amount',
+          'omzetAmount', 'principalAmount', 'note', 'category',
+          'isReimburseTalangan', 'receiptId', 'kasbonTargetType',
+          'kasbonTargetName', 'kasbonDirection', 'staffId',
+          'ppobDirection', 'mutationDirection', 'counterpartyBranchName',
+          'paymentSource', 'verifiedByOwner', 'ownerNote',
+          'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && isValidId(data.periodId)
+        && data.type in ['sisih', 'kulakan', 'operasional', 'ppob', 'kasbon', 'mutasi']
+        && isValidDate(data.date)
+        && data.amount is number && data.amount >= 0
+        && data.note is string && data.note.size() <= 300
+        && data.isReimburseTalangan is bool
+        && data.paymentSource in ['drawer', 'ppob', 'external']
+        && data.verifiedByOwner is bool
+        && isValidId(data.createdByUid)
+        && data.createdByEmail is string && data.createdByEmail.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll([
+          'branchId', 'ownerId', 'imageDataUrl', 'fileSizeBytes',
+          'uploadedByUid', 'uploadedByEmail', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'branchId', 'ownerId', 'imageDataUrl', 'fileSizeBytes',
+          'uploadedByUid', 'uploadedByEmail', 'createdAt'
+        ])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && data.imageDataUrl is string && data.imageDataUrl.size() > 50 && data.imageDataUrl.size() <= 280000
+        && data.fileSizeBytes is number && data.fileSizeBytes > 0 && data.fileSizeBytes <= 280000
+        && isValidId(data.uploadedByUid)
+        && data.uploadedByEmail is string && data.uploadedByEmail.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReconciliation(data) {
+      return data.keys().hasAll([
+          'branchId', 'ownerId', 'periodId', 'date',
+          'systemBalance', 'actualBalance', 'difference',
+          'note', 'status', 'createdByUid', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'branchId', 'ownerId', 'periodId', 'date',
+          'systemBalance', 'actualBalance', 'difference',
+          'note', 'status', 'createdByUid', 'createdByEmail',
+          'ownerNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && isValidId(data.periodId)
+        && isValidDate(data.date)
+        && data.systemBalance is number
+        && data.actualBalance is number && data.actualBalance >= 0
+        && data.difference is number
+        && data.note is string && data.note.size() <= 240
+        && data.status in ['pending', 'verified']
+        && isValidId(data.createdByUid)
+        && data.createdByEmail is string && data.createdByEmail.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOpname(data) {
+      return data.keys().hasAll([
+          'branchId', 'ownerId', 'periodId', 'date',
+          'drawerCashActual', 'ppobBalanceActual', 'itemsCount',
+          'totalPhysicalValue', 'systemValue', 'differenceValue',
+          'status', 'note', 'createdByUid', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'branchId', 'ownerId', 'periodId', 'date',
+          'drawerCashActual', 'ppobBalanceActual', 'itemsCount',
+          'totalPhysicalValue', 'systemValue', 'differenceValue',
+          'status', 'note', 'createdByUid', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && isValidId(data.periodId)
+        && isValidDate(data.date)
+        && data.drawerCashActual is number && data.drawerCashActual >= 0
+        && data.ppobBalanceActual is number && data.ppobBalanceActual >= 0
+        && data.itemsCount is number && data.itemsCount >= 0
+        && data.totalPhysicalValue is number && data.totalPhysicalValue >= 0
+        && data.systemValue is number && data.systemValue >= 0
+        && data.differenceValue is number
+        && data.status in ['submitted', 'verified']
+        && data.note is string && data.note.size() <= 300
+        && isValidId(data.createdByUid)
+        && data.createdByEmail is string && data.createdByEmail.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOpnameLine(data) {
+      return data.keys().hasAll([
+          'branchId', 'ownerId', 'opnameId', 'itemId', 'itemName',
+          'unit', 'systemQty', 'physicalQty', 'purchasePrice',
+          'diffQty', 'physicalValue'
+        ])
+        && data.keys().hasOnly([
+          'branchId', 'ownerId', 'opnameId', 'itemId', 'itemName',
+          'unit', 'systemQty', 'physicalQty', 'purchasePrice',
+          'diffQty', 'physicalValue'
+        ])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && isValidId(data.opnameId)
+        && isValidId(data.itemId)
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.systemQty is number
+        && data.physicalQty is number && data.physicalQty >= 0
+        && data.purchasePrice is number && data.purchasePrice >= 0
+        && data.diffQty is number
+        && data.physicalValue is number && data.physicalValue >= 0;
+    }
+
+    function isValidOwnerExpense(data) {
+      return data.keys().hasAll([
+          'branchId', 'ownerId', 'periodId', 'monthKey',
+          'category', 'staffId', 'label', 'grossAmount',
+          'kasbonDeduction', 'netPaid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'branchId', 'ownerId', 'periodId', 'monthKey',
+          'category', 'staffId', 'label', 'grossAmount',
+          'kasbonDeduction', 'netPaid', 'createdAt'
+        ])
+        && isValidId(data.branchId)
+        && isValidId(data.ownerId)
+        && isValidId(data.periodId)
+        && isValidMonthKey(data.monthKey)
+        && data.category in ['sewa', 'gaji']
+        && data.staffId is string && data.staffId.size() <= 128
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 160
+        && data.grossAmount is number && data.grossAmount >= 0
+        && data.kasbonDeduction is number && data.kasbonDeduction >= 0
+        && data.netPaid is number && data.netPaid >= 0
+        && data.createdAt is timestamp;
+    }
+
+    // ─── Admins allowlist (read own doc only, no client writes) ─────────
+    match /admins/{uid} {
+      allow get: if isVerified() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // ─── Branches ───────────────────────────────────────────────────────
+    match /branches/{branchId} {
+      allow get: if isVerified() && isValidId(branchId) && (
+        (isOwnerAccount() && existing().ownerId == request.auth.uid)
+        || existing().keeperEmail == authEmail()
+      );
+      allow list: if isVerified() && (
+        isOwnerAccount()
+        || existing().keeperEmail == authEmail()
+      );
+      allow create: if isOwnerAccount()
+        && isValidId(branchId)
+        && isValidBranch(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().ownerEmail == authEmail()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerAccount()
+        && isValidId(branchId)
+        && isValidBranch(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'location', 'keeperName', 'keeperEmail',
+          'dailySisihTargetPct', 'opnamePeriodMonths', 'activePeriodId',
+          'initialDrawerCash', 'initialPpobBalance', 'periodLocked', 'updatedAt'
+        ]);
+      allow delete: if isOwnerAccount()
+        && isValidId(branchId)
+        && existing().ownerId == request.auth.uid;
+
+      // Owner-only confidential settings (bagi hasil, sewa ruko, tabungan sisih)
+      match /ownerSettings/{settingId} {
+        allow get: if isValidId(settingId) && isBranchOwner(branchId);
+        allow list: if isBranchOwner(branchId);
+        allow create: if isValidId(settingId)
+          && isValidOwnerSettings(incoming())
+          && isBranchOwner(branchId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(settingId)
+          && isValidOwnerSettings(incoming())
+          && isBranchOwner(branchId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'profitShareOwnerPct', 'profitShareKeeperPct', 'monthlyRent',
+            'rentDueDay', 'sisihAccountName', 'sisihInitialBalance',
+            'openingInventoryTotal', 'updatedAt'
+          ]);
+        allow delete: if isValidId(settingId) && isBranchOwner(branchId);
+      }
+
+      // Non-sensitive staff names (visible to keeper for Kasbon Karyawan)
+      match /staff/{staffId} {
+        allow get: if isValidId(staffId) && isBranchMember(branchId);
+        allow list: if isBranchMember(branchId);
+        allow create: if isValidId(staffId)
+          && isValidStaff(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == branchId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(staffId)
+          && isValidStaff(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == existing().branchId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'position', 'active']);
+        allow delete: if isValidId(staffId) && isBranchOwner(branchId);
+      }
+
+      // Owner-only staff salaries
+      match /staffSalaries/{staffId} {
+        allow get: if isValidId(staffId) && isBranchOwner(branchId);
+        allow list: if isBranchOwner(branchId);
+        allow create: if isValidId(staffId)
+          && isValidStaffSalary(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == branchId
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(staffId)
+          && isValidStaffSalary(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == existing().branchId
+          && incoming().ownerId == existing().ownerId
+          && incoming().staffId == existing().staffId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['staffName', 'monthlySalary', 'updatedAt']);
+        allow delete: if isValidId(staffId) && isBranchOwner(branchId);
+      }
+
+      // Opname Periods (Keeper can read dates & lock state; Owner creates/locks/unlocks)
+      match /periods/{periodId} {
+        allow get: if isValidId(periodId) && isBranchMember(branchId);
+        allow list: if isBranchMember(branchId);
+        allow create: if isValidId(periodId)
+          && isValidPeriod(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == branchId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(periodId)
+          && isValidPeriod(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == existing().branchId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'label', 'startDate', 'endDate', 'durationMonths', 'status',
+            'openingInventoryValue', 'openingDrawerCash', 'openingPpobBalance', 'openingTotalAsset',
+            'closingInventoryValue', 'closingDrawerCash', 'closingPpobBalance', 'closingTotalAsset',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(periodId) && isBranchOwner(branchId);
+      }
+
+      // Inventory stock items (Keeper can add or update qty & latest price while unlocked; cannot delete)
+      match /inventory/{itemId} {
+        allow get: if isValidId(itemId) && isBranchMember(branchId);
+        allow list: if isBranchMember(branchId);
+        allow create: if isValidId(itemId)
+          && isValidInventory(incoming())
+          && incoming().branchId == branchId
+          && incoming().ownerId == branchDoc(branchId).ownerId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            isBranchOwner(branchId)
+            || (isBranchKeeper(branchId) && isBranchOpen(branchId) && incoming().isOpeningStock == false)
+          );
+        allow update: if isValidId(itemId)
+          && isValidInventory(incoming())
+          && incoming().branchId == existing().branchId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isBranchOwner(branchId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'qty', 'unit', 'purchasePrice', 'isOpeningStock', 'updatedByEmail', 'updatedAt'
+            ]))
+            || (isBranchKeeper(branchId) && isBranchOpen(branchId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'qty', 'purchasePrice', 'updatedByEmail', 'updatedAt'
+            ]))
+          );
+        allow delete: if isValidId(itemId) && isBranchOwner(branchId);
+      }
+
+      // Unified ledger transactions (Keeper: append-only when open, no edit, no delete)
+      match /transactions/{txId} {
+        allow get: if isValidId(txId) && isBranchMember(branchId);
+        allow list: if isBranchMember(branchId);
+        allow create: if isValidId(txId)
+          && isValidTransaction(incoming())
+          && incoming().branchId == branchId
+          && incoming().ownerId == branchDoc(branchId).ownerId
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdByEmail == authEmail()
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            isBranchOwner(branchId)
+            || (
+              isBranchKeeper(branchId)
+              && isBranchOpen(branchId)
+              && incoming().verifiedByOwner == false
+            )
+          );
+        allow update: if isValidId(txId)
+          && isValidTransaction(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == existing().branchId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'verifiedByOwner', 'ownerNote', 'note', 'amount', 'omzetAmount',
+            'principalAmount', 'isReimburseTalangan', 'updatedAt'
+          ]);
+        allow delete: if isValidId(txId) && isBranchOwner(branchId);
+      }
+
+      // Write-once compressed Kulakan receipt photos
+      match /receipts/{receiptId} {
+        allow get: if isValidId(receiptId) && isBranchMember(branchId);
+        allow list: if isBranchMember(branchId);
+        allow create: if isValidId(receiptId)
+          && isValidReceipt(incoming())
+          && incoming().branchId == branchId
+          && incoming().ownerId == branchDoc(branchId).ownerId
+          && incoming().uploadedByUid == request.auth.uid
+          && incoming().uploadedByEmail == authEmail()
+          && incoming().createdAt == request.time
+          && (isBranchOwner(branchId) || (isBranchKeeper(branchId) && isBranchOpen(branchId)));
+        allow update: if false;
+        allow delete: if isValidId(receiptId) && isBranchOwner(branchId);
+      }
+
+      // PPOB wallet reconciliations
+      match /reconciliations/{recId} {
+        allow get: if isValidId(recId) && isBranchMember(branchId);
+        allow list: if isBranchMember(branchId);
+        allow create: if isValidId(recId)
+          && isValidReconciliation(incoming())
+          && incoming().branchId == branchId
+          && incoming().ownerId == branchDoc(branchId).ownerId
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdByEmail == authEmail()
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            isBranchOwner(branchId)
+            || (isBranchKeeper(branchId) && isBranchOpen(branchId) && incoming().status == 'pending')
+          );
+        allow update: if isValidId(recId)
+          && isValidReconciliation(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == existing().branchId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'ownerNote', 'updatedAt']);
+        allow delete: if isValidId(recId) && isBranchOwner(branchId);
+      }
+
+      // Physical stock opname sessions
+      match /opnames/{opnameId} {
+        allow get: if isValidId(opnameId) && isBranchMember(branchId);
+        allow list: if isBranchMember(branchId);
+        allow create: if isValidId(opnameId)
+          && isValidOpname(incoming())
+          && incoming().branchId == branchId
+          && incoming().ownerId == branchDoc(branchId).ownerId
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdByEmail == authEmail()
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            isBranchOwner(branchId)
+            || (isBranchKeeper(branchId) && isBranchOpen(branchId) && incoming().status == 'submitted')
+          );
+        allow update: if isValidId(opnameId)
+          && isValidOpname(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == existing().branchId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt']);
+        allow delete: if isValidId(opnameId) && isBranchOwner(branchId);
+
+        match /lines/{lineId} {
+          allow get: if isValidId(lineId) && isBranchMember(branchId);
+          allow list: if isBranchMember(branchId);
+          allow create: if isValidId(lineId)
+            && isValidOpnameLine(incoming())
+            && incoming().branchId == branchId
+            && incoming().ownerId == branchDoc(branchId).ownerId
+            && incoming().opnameId == opnameId
+            && (isBranchOwner(branchId) || (isBranchKeeper(branchId) && isBranchOpen(branchId)));
+          allow update: if false;
+          allow delete: if isValidId(lineId) && isBranchOwner(branchId);
+        }
+      }
+
+      // Owner-only automated monthly expenses (sewa ruko & gaji karyawan, idempoten)
+      match /ownerExpenses/{expenseId} {
+        allow get: if isValidId(expenseId) && isBranchOwner(branchId);
+        allow list: if isBranchOwner(branchId);
+        allow create: if isValidId(expenseId)
+          && isValidOwnerExpense(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == branchId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(expenseId)
+          && isValidOwnerExpense(incoming())
+          && isBranchOwner(branchId)
+          && incoming().branchId == existing().branchId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'grossAmount', 'kasbonDeduction', 'netPaid']);
+        allow delete: if isValidId(expenseId) && isBranchOwner(branchId);
+      }
+    }
+  }
+}

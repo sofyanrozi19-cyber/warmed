@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --aw-bg: #111113;
+  --aw-surface: #1b1b1e;
+  --aw-surface-elevated: #232327;
+  --aw-border: rgba(255, 255, 255, 0.08);
+  --aw-accent: #f27935;
+  --aw-accent-hover: #e56a25;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  background-color: var(--aw-bg);
+  color: #f4f4f5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-image:
+    radial-gradient(640px circle at 12% 8%, rgba(242, 121, 53, 0.11), transparent 60%),
+    radial-gradient(520px circle at 88% 18%, rgba(242, 121, 53, 0.06), transparent 60%),
+    radial-gradient(700px circle at 50% 100%, rgba(255, 255, 255, 0.025), transparent 65%);
+  background-attachment: fixed;
+}
+
+.aw-card {
+  background: rgba(25, 25, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.aw-input {
+  background: rgba(15, 15, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #f4f4f5;
+}
+
+.aw-input::placeholder {
+  color: #71717a;
+}
+
+.aw-input:focus {
+  outline: none;
+  border-color: rgba(242, 121, 53, 0.7);
+  box-shadow: 0 0 0 3px rgba(242, 121, 53, 0.18);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Dark date picker icon */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.8);
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+select option {
+  background-color: #1b1b1e;
+  color: #f4f4f5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

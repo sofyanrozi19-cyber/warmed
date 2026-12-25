@@ -1,0 +1,428 @@
+{
+  "entities": {
+    "Branch": {
+      "title": "Branch",
+      "description": "Data utama cabang warung dan informasi penugasan penjaga (non-rahasia).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "keeperName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "keeperEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "dailySisihTargetPct": { "type": "number" },
+        "opnamePeriodMonths": { "type": "number" },
+        "activePeriodId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "initialDrawerCash": { "type": "number" },
+        "initialPpobBalance": { "type": "number" },
+        "periodLocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "name",
+        "location",
+        "keeperName",
+        "keeperEmail",
+        "dailySisihTargetPct",
+        "opnamePeriodMonths",
+        "activePeriodId",
+        "initialDrawerCash",
+        "initialPpobBalance",
+        "periodLocked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OwnerSettings": {
+      "title": "OwnerSettings",
+      "description": "Konfigurasi rahasia khusus Pemilik (bagi hasil, sewa ruko, rekening tabungan sisih).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profitShareOwnerPct": { "type": "number" },
+        "profitShareKeeperPct": { "type": "number" },
+        "monthlyRent": { "type": "number" },
+        "rentDueDay": { "type": "number" },
+        "sisihAccountName": { "type": "string", "maxLength": 120 },
+        "sisihInitialBalance": { "type": "number" },
+        "openingInventoryTotal": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "profitShareOwnerPct",
+        "profitShareKeeperPct",
+        "monthlyRent",
+        "rentDueDay",
+        "sisihAccountName",
+        "sisihInitialBalance",
+        "openingInventoryTotal",
+        "updatedAt"
+      ]
+    },
+    "Staff": {
+      "title": "Staff",
+      "description": "Daftar nama karyawan cabang untuk kebutuhan pencatatan kasbon.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "position": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "ownerId", "name", "position", "active", "createdAt"]
+    },
+    "StaffSalary": {
+      "title": "StaffSalary",
+      "description": "Nominal gaji bulanan karyawan (khusus Pemilik).",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staffId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staffName": { "type": "string", "maxLength": 100 },
+        "monthlySalary": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "ownerId", "staffId", "staffName", "monthlySalary", "updatedAt"]
+    },
+    "Period": {
+      "title": "Period",
+      "description": "Periode stok opname 3, 6, atau 12 bulan.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 100 },
+        "startDate": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "endDate": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "durationMonths": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "locked"] },
+        "openingInventoryValue": { "type": "number" },
+        "openingDrawerCash": { "type": "number" },
+        "openingPpobBalance": { "type": "number" },
+        "openingTotalAsset": { "type": "number" },
+        "closingInventoryValue": { "type": "number" },
+        "closingDrawerCash": { "type": "number" },
+        "closingPpobBalance": { "type": "number" },
+        "closingTotalAsset": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "branchId",
+        "ownerId",
+        "label",
+        "startDate",
+        "endDate",
+        "durationMonths",
+        "status",
+        "openingInventoryValue",
+        "openingDrawerCash",
+        "openingPpobBalance",
+        "openingTotalAsset",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Barang stok toko beserta qty dan harga beli/modal terbaru.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "qty": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 30 },
+        "purchasePrice": { "type": "number" },
+        "isOpeningStock": { "type": "boolean" },
+        "updatedByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "branchId",
+        "ownerId",
+        "name",
+        "qty",
+        "unit",
+        "purchasePrice",
+        "isOpeningStock",
+        "updatedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Buku kas harian cabang (sisih, kulakan, operasional, PPOB, kasbon, mutasi).",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": {
+          "type": "string",
+          "enum": ["sisih", "kulakan", "operasional", "ppob", "kasbon", "mutasi"]
+        },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "amount": { "type": "number" },
+        "omzetAmount": { "type": "number" },
+        "principalAmount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 300 },
+        "category": { "type": "string", "maxLength": 60 },
+        "isReimburseTalangan": { "type": "boolean" },
+        "receiptId": { "type": "string", "maxLength": 128 },
+        "kasbonTargetType": { "type": "string", "enum": ["pelanggan", "karyawan", ""] },
+        "kasbonTargetName": { "type": "string", "maxLength": 100 },
+        "kasbonDirection": { "type": "string", "enum": ["give", "repay", ""] },
+        "staffId": { "type": "string", "maxLength": 128 },
+        "ppobDirection": { "type": "string", "enum": ["service", "topup", ""] },
+        "mutationDirection": { "type": "string", "enum": ["in", "out", ""] },
+        "counterpartyBranchName": { "type": "string", "maxLength": 100 },
+        "paymentSource": { "type": "string", "enum": ["drawer", "ppob", "external"] },
+        "verifiedByOwner": { "type": "boolean" },
+        "ownerNote": { "type": "string", "maxLength": 240 },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "branchId",
+        "ownerId",
+        "periodId",
+        "type",
+        "date",
+        "amount",
+        "note",
+        "isReimburseTalangan",
+        "paymentSource",
+        "verifiedByOwner",
+        "createdByUid",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Foto nota kulakan terkompresi (JPEG base64 <= 250KB) untuk verifikasi lintas perangkat.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "imageDataUrl": { "type": "string", "maxLength": 280000 },
+        "fileSizeBytes": { "type": "number" },
+        "uploadedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploadedByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "branchId",
+        "ownerId",
+        "imageDataUrl",
+        "fileSizeBytes",
+        "uploadedByUid",
+        "uploadedByEmail",
+        "createdAt"
+      ]
+    },
+    "Reconciliation": {
+      "title": "Reconciliation",
+      "description": "Catatan rekonsiliasi saldo sistem vs saldo asli dompet PPOB/Bank Agen.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "systemBalance": { "type": "number" },
+        "actualBalance": { "type": "number" },
+        "difference": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "verified"] },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByEmail": { "type": "string", "maxLength": 160 },
+        "ownerNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "branchId",
+        "ownerId",
+        "periodId",
+        "date",
+        "systemBalance",
+        "actualBalance",
+        "difference",
+        "note",
+        "status",
+        "createdByUid",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Opname": {
+      "title": "Opname",
+      "description": "Sesi hitung fisik stok opname & verifikasi aset akhir.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "drawerCashActual": { "type": "number" },
+        "ppobBalanceActual": { "type": "number" },
+        "itemsCount": { "type": "number" },
+        "totalPhysicalValue": { "type": "number" },
+        "systemValue": { "type": "number" },
+        "differenceValue": { "type": "number" },
+        "status": { "type": "string", "enum": ["submitted", "verified"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "branchId",
+        "ownerId",
+        "periodId",
+        "date",
+        "drawerCashActual",
+        "ppobBalanceActual",
+        "itemsCount",
+        "totalPhysicalValue",
+        "systemValue",
+        "differenceValue",
+        "status",
+        "note",
+        "createdByUid",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OpnameLine": {
+      "title": "OpnameLine",
+      "description": "Baris hitung fisik per item barang pada sesi stok opname.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "opnameId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "systemQty": { "type": "number" },
+        "physicalQty": { "type": "number" },
+        "purchasePrice": { "type": "number" },
+        "diffQty": { "type": "number" },
+        "physicalValue": { "type": "number" }
+      },
+      "required": [
+        "branchId",
+        "ownerId",
+        "opnameId",
+        "itemId",
+        "itemName",
+        "unit",
+        "systemQty",
+        "physicalQty",
+        "purchasePrice",
+        "diffQty",
+        "physicalValue"
+      ]
+    },
+    "OwnerExpense": {
+      "title": "OwnerExpense",
+      "description": "Pencatatan sewa ruko & gaji karyawan bulanan otomatis (idempoten, khusus Pemilik).",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthKey": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "category": { "type": "string", "enum": ["sewa", "gaji"] },
+        "staffId": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 160 },
+        "grossAmount": { "type": "number" },
+        "kasbonDeduction": { "type": "number" },
+        "netPaid": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "branchId",
+        "ownerId",
+        "periodId",
+        "monthKey",
+        "category",
+        "staffId",
+        "label",
+        "grossAmount",
+        "kasbonDeduction",
+        "netPaid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Dokumen induk cabang warung."
+    },
+    "/branches/{branchId}/ownerSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/OwnerSettings" },
+      "description": "Pengaturan rahasia Pemilik (bagi hasil, sewa, tabungan sisih)."
+    },
+    "/branches/{branchId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/Staff" },
+      "description": "Daftar nama karyawan cabang."
+    },
+    "/branches/{branchId}/staffSalaries/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffSalary" },
+      "description": "Data gaji karyawan cabang (khusus Pemilik)."
+    },
+    "/branches/{branchId}/periods/{periodId}": {
+      "schema": { "$ref": "#/entities/Period" },
+      "description": "Periode opname cabang."
+    },
+    "/branches/{branchId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Inventaris stok barang dengan harga modal terbaru."
+    },
+    "/branches/{branchId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Buku kas harian cabang."
+    },
+    "/branches/{branchId}/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "Foto nota kulakan terkompresi."
+    },
+    "/branches/{branchId}/reconciliations/{recId}": {
+      "schema": { "$ref": "#/entities/Reconciliation" },
+      "description": "Rekonsiliasi saldo dompet PPOB."
+    },
+    "/branches/{branchId}/opnames/{opnameId}": {
+      "schema": { "$ref": "#/entities/Opname" },
+      "description": "Sesi stok opname fisik."
+    },
+    "/branches/{branchId}/opnames/{opnameId}/lines/{lineId}": {
+      "schema": { "$ref": "#/entities/OpnameLine" },
+      "description": "Detail hitung fisik per barang."
+    },
+    "/branches/{branchId}/ownerExpenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/OwnerExpense" },
+      "description": "Biaya tetap bulanan otomatis (sewa & gaji, khusus Pemilik)."
+    }
+  }
+}

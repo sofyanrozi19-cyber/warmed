@@ -1,0 +1,6 @@
+{
+  "name": "AmanahWarung",
+  "description": "Aplikasi pembukuan multi-cabang modern untuk warung dan agen PPOB dengan mode terpisah Pemilik & Penjaga, tabungan sisih harian, foto nota kulakan, rekonsiliasi dompet, dan stok opname.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
